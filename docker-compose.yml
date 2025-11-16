@@ -1,0 +1,74 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: apod_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  airflow-webserver:
+    build: .
+    depends_on:
+      - postgres
+      - airflow-scheduler
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/apod_db
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+      # 🔥 IMPORTANT — SAME SECRET KEY ACROSS ALL SERVICES
+      AIRFLOW__WEBSERVER__SECRET_KEY: "mysecretkey123456789"
+
+      # Allow all origins (fix logs 403)
+      AIRFLOW__WEBSERVER__BASE_URL: http://localhost:8080
+      AIRFLOW__LOGGING__BASE_LOG_FOLDER: /opt/airflow/logs
+      AIRFLOW__LOGGING__REMOTE_LOGGING: "False"
+
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - ./apod_data:/opt/airflow/apod_data
+      - ./logs:/opt/airflow/logs
+
+    command: >
+      bash -c "
+        airflow db upgrade &&
+        airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin || true &&
+        airflow webserver
+      "
+
+  airflow-scheduler:
+    build: .
+    depends_on:
+      - postgres
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/apod_db
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+      # 🔥 MUST MATCH WEBSERVER SECRET
+      AIRFLOW__WEBSERVER__SECRET_KEY: "mysecretkey123456789"
+
+      AIRFLOW__LOGGING__BASE_LOG_FOLDER: /opt/airflow/logs
+      AIRFLOW__LOGGING__REMOTE_LOGGING: "False"
+
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - ./apod_data:/opt/airflow/apod_data
+      - ./logs:/opt/airflow/logs
+
+    command: >
+      bash -c "airflow scheduler"
+
+volumes:
+  pgdata:
+  logs:

@@ -1,0 +1,22 @@
+stages:
+  extract_transform_load:
+    cmd: python scripts/etl_apod.py
+    deps:
+      - scripts/etl_apod.py
+    outs:
+      - apod_data/apod_data.csv
+
+  dvc_track:
+    cmd: dvc add apod_data/apod_data.csv
+    deps:
+      - apod_data/apod_data.csv
+    outs:
+      - apod_data/apod_data.csv.dvc
+
+  git_commit:
+    cmd: |
+      git add apod_data/apod_data.csv.dvc && \
+      git commit -m "Update APOD data (DVC tracked)" || echo "No changes" && \
+      git push origin main || echo "Push failed"
+    deps:
+      - apod_data/apod_data.csv.dvc

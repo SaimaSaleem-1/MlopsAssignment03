@@ -1,0 +1,7 @@
+apache-airflow==2.6.3
+pandas
+requests
+psycopg2-binary
+sqlalchemy
+dvc
+gitpython
